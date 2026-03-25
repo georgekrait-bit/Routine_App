@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Wochenplan Pro</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: linear-gradient(135deg, #4facfe, #00f2fe);
+  transition: 0.3s;
+}
+
+.dark {
+  background: #121212;
+  color: white;
+}
+
+.container {
+  max-width: 400px;
+  margin: 20px auto;
+  background: white;
+  padding: 20px;
+  border-radius: 20px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  transition: 0.3s;
+}
+
+.dark .container {
+  background: #1e1e1e;
+}
+
+button {
+  background: #4facfe;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 5px;
+  cursor: pointer;
+}
+
+input, textarea, select {
+  width: 100%;
+  padding: 10px;
+  margin-top: 5px;
+  border-radius: 10px;
+}
+
+.task {
+  background: #f7f7f7;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  animation: fadeIn 0.3s;
+}
+
+.dark .task {
+  background: #2a2a2a;
+}
+
+.done {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.progress {
+  background: #ddd;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.bar {
+  height: 10px;
+  background: #4facfe;
+  width: 0%;
+  transition: 0.3s;
+}
+
+@keyframes fadeIn {
+  from {opacity:0; transform: translateY(10px);}
+  to {opacity:1; transform: translateY(0);}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>📅 Wochenplan Pro</h1>
+
+<button onclick="toggleMode()">Modus wechseln</button>
+<button onclick="toggleDark()">🌙 Dark Mode</button>
+<button onclick="showGym()">💪 Gym</button>
+
+<h3 id="modeTitle"></h3>
+
+<!-- SETUP -->
+<div id="setupMode">
+<select id="day">
+<option>Montag</option>
+<option>Dienstag</option>
+<option>Mittwoch</option>
+<option>Donnerstag</option>
+<option>Freitag</option>
+<option>Samstag</option>
+<option>Sonntag</option>
+</select>
+
+<input id="taskInput" placeholder="Aufgabe">
+<textarea id="noteInput" placeholder="Notizen"></textarea>
+
+<button onclick="addTask()">+ Hinzufügen</button>
+</div>
+
+<!-- TODAY -->
+<div id="todayMode" style="display:none;">
+<h2 id="today"></h2>
+
+<div class="progress">
+<div class="bar" id="progressBar"></div>
+</div>
+
+<div id="list"></div>
+</div>
+
+<!-- GYM -->
+<div id="gymMode" style="display:none;">
+<h2>💪 Gym Tracker</h2>
+
+<input id="exercise" placeholder="Übung (z.B. Bankdrücken)">
+<input id="weight" placeholder="Gewicht (kg)">
+
+<button onclick="addGym()">Speichern</button>
+
+<div id="gymList"></div>
+</div>
+
+</div>
+
+<script>
+let mode = "setup";
+
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+let gym = JSON.parse(localStorage.getItem("gym")) || [];
+
+const days = ["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
+const today = days[new Date().getDay()];
+
+document.getElementById("today").innerText = "Heute: " + today;
+
+function save() {
+  localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+function saveGym() {
+  localStorage.setItem("gym", JSON.stringify(gym));
+}
+
+function toggleMode() {
+  mode = "today";
+  updateUI();
+}
+
+function showGym() {
+  mode = "gym";
+  updateUI();
+}
+
+function toggleDark() {
+  document.body.classList.toggle("dark");
+}
+
+function updateUI() {
+  document.getElementById("setupMode").style.display = mode === "setup" ? "block" : "none";
+  document.getElementById("todayMode").style.display = mode === "today" ? "block" : "none";
+  document.getElementById("gymMode").style.display = mode === "gym" ? "block" : "none";
+
+  document.getElementById("modeTitle").innerText =
+    mode === "setup" ? "⚙️ Plan erstellen" :
+    mode === "today" ? "✅ Heute" :
+    "💪 Gym Tracker";
+
+  render();
+  renderGym();
+}
+
+function addTask() {
+  const day = document.getElementById("day").value;
+  const text = document.getElementById("taskInput").value;
+  const note = document.getElementById("noteInput").value;
+
+  if (!text) return;
+
+  tasks.push({ day, text, note, done: false });
+
+  save();
+}
+
+function toggleTask(i) {
+  tasks[i].done = !tasks[i].done;
+  save();
+  render();
+}
+
+function render() {
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+
+  let total = 0;
+  let done = 0;
+
+  tasks.forEach((t, i) => {
+    if (t.day === today) {
+      total++;
+
+      if (t.done) done++;
+
+      const div = document.createElement("div");
+      div.className = "task " + (t.done ? "done" : "");
+
+      div.innerHTML = `
+        <b>${t.text}</b><br>
+        <small>${t.note}</small><br>
+        <button onclick="toggleTask(${i})">✔️</button>
+      `;
+
+      list.appendChild(div);
+    }
+  });
+
+  const percent = total ? (done / total) * 100 : 0;
+  document.getElementById("progressBar").style.width = percent + "%";
+}
+
+function addGym() {
+  const ex = document.getElementById("exercise").value;
+  const w = document.getElementById("weight").value;
+
+  if (!ex || !w) return;
+
+  gym.push({ ex, w });
+
+  saveGym();
+  renderGym();
+}
+
+function renderGym() {
+  const list = document.getElementById("gymList");
+  list.innerHTML = "";
+
+  gym.forEach(g => {
+    const div = document.createElement("div");
+    div.className = "task";
+    div.innerHTML = `<b>${g.ex}</b> - ${g.w}kg`;
+    list.appendChild(div);
+  });
+}
+
+updateUI();
+</script>
+
+</body>
+</html>
